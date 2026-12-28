@@ -1,0 +1,17 @@
+server:
+  address: 127.0.0.1
+management:
+  endpoints.web.exposure.include: health,prometheus
+obs:
+  admin-password: ${OBS_ADMIN_PASSWORD}
+  elastic-url: http://localhost:9200
+  webhook-url: ""
+  retention-days: 30
+  postgres-url: jdbc:postgresql://localhost:5432/obs
+  api-key: ${OBS_API_KEY}
+spring:
+  datasource: { url: "jdbc:clickhouse://localhost:8123/default", username: obs, password: obs }
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer: { group-id: obs, auto-offset-reset: earliest }
+    listener: { type: batch }

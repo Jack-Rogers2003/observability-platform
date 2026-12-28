@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration name="App" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="dev.obs.App" />
+    <module name="observability-platform" />
+    <envs><env name="OBS_API_KEY" value="dev-key" /><env name="OBS_ADMIN_PASSWORD" value="admin-dev" /></envs>
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

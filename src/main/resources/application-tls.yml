@@ -1,0 +1,5 @@
+server:
+  ssl:
+    key-store: ${TLS_KEYSTORE}
+    key-store-password: ${TLS_PASSWORD}
+    key-store-type: PKCS12

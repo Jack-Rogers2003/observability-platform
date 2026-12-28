@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: observability }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: observability } }
+  template:
+    metadata: { labels: { app: observability } }
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/YOUR_NAME/observability-platform:latest
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: OBS_ADMIN_PASSWORD, valueFrom: { secretKeyRef: { name: obs, key: admin-password } } }
+            - { name: SPRING_DATA_REDIS_HOST, value: redis }
+            - { name: OBS_API_KEY, valueFrom: { secretKeyRef: { name: obs, key: api-key } } }
+            - { name: SPRING_DATASOURCE_URL, value: "jdbc:clickhouse://clickhouse:8123/default" }
+            - { name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092" }
+            - { name: OBS_POSTGRES_URL, value: "jdbc:postgresql://postgres:5432/obs" }
+            - { name: OBS_ELASTIC_URL, value: "http://elasticsearch:9200" }
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8080 } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: observability }
+spec:
+  selector: { app: observability }
+  ports: [{ port: 8080 }]
