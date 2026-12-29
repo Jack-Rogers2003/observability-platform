@@ -12,7 +12,7 @@ services:
     volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
     extra_hosts: ["host.docker.internal:host-gateway"]
   grafana:
-    image: grafana/grafana:11.3.0
+    image: grafana/grafana:13.4.1
     ports: ["127.0.0.1:3000:3000"]
     volumes: ["./ops/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro"]
   postgres:
