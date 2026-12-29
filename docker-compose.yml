@@ -7,7 +7,7 @@ services:
     ports: ["127.0.0.1:9200:9200"]
     environment: { discovery.type: single-node, xpack.security.enabled: "false", ES_JAVA_OPTS: "-Xms512m -Xmx512m" }
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.17.0
     ports: ["127.0.0.1:9090:9090"]
     volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
     extra_hosts: ["host.docker.internal:host-gateway"]
