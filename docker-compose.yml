@@ -24,7 +24,7 @@ services:
     image: apache/kafka:4.4.0
     ports: ["127.0.0.1:9092:9092"]
   clickhouse:
-    image: clickhouse/clickhouse-server:24.8
+    image: clickhouse/clickhouse-server:26.9
     ports: ["127.0.0.1:8123:8123"]
     environment: { CLICKHOUSE_USER: obs, CLICKHOUSE_PASSWORD: obs }
 volumes:
