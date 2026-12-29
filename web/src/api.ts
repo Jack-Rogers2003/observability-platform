@@ -21,7 +21,7 @@ export interface Api {
   rules(): Promise<Rule[]>;
   addRule(r: Rule): Promise<unknown>;
   subscribe(onEvents: (e: Event[]) => void, onStatus: (s: string) => void): () => void;
-  outage?(): void;
+  outage?: () => void;
 }
 export const isDemo = import.meta.env.MODE === 'demo';
 
@@ -33,20 +33,21 @@ async function server(username: string, password: string): Promise<Api> {
     body: JSON.stringify({ username, password }),
   });
   if (!res.ok) throw new Error('Sign-in failed. Check your details and that the backend is running.');
-  const { token } = await res.json();
-  const call = async (url: string, method = 'GET', body?: unknown) => {
-    const r = await fetch('/api' + url, {
+  const { token } = (await res.json()) as { token: string };
+  const call = async <T>(url: string, method = 'GET', body?: unknown): Promise<T> => {
+    const r = await fetch(`/api${url}`, {
       method,
       body: body ? JSON.stringify(body) : undefined,
       headers: { ...json, Authorization: `Bearer ${token}` },
     });
     if (!r.ok) throw new Error(`Request failed (${r.status})`);
     const text = await r.text();
-    return text ? JSON.parse(text) : null;
+    return (text ? JSON.parse(text) : null) as T;
   };
   return {
-    load: async () => (await Promise.all(['metric', 'log', 'span'].map((t) => call('/events?type=' + t)))).flat(),
-    trace: (id) => call('/traces/' + encodeURIComponent(id)),
+    load: async () =>
+      (await Promise.all(['metric', 'log', 'span'].map((t) => call<Event[]>(`/events?type=${t}`)))).flat(),
+    trace: (id) => call(`/traces/${encodeURIComponent(id)}`),
     dashboard: () => call('/dashboard'),
     save: (s) => call('/dashboard', 'PUT', s),
     history: () => call('/alerts/history'),
@@ -59,7 +60,7 @@ async function server(username: string, password: string): Promise<Api> {
       ws.onopen = () => onStatus('Live');
       ws.onclose = () => onStatus('Disconnected. Reload to reconnect.');
       ws.onmessage = (m) => {
-        const e = JSON.parse(m.data);
+        const e = JSON.parse(String(m.data)) as Event;
         if (e.type !== 'alert') onEvents([e]);
       };
       return () => {
@@ -105,7 +106,7 @@ function demo(): Api {
           level: bad ? 'ERROR' : 'INFO',
           message: bad ? 'Database timeout, retrying' : 'Request completed',
         },
-        { ...base, type: 'span', name: 'POST /' + service, spanId: 'a', value: ms },
+        { ...base, type: 'span', name: `POST /${service}`, spanId: 'a', value: ms },
         { ...base, type: 'span', name: 'authorise', spanId: 'b', parentId: 'a', value: ms * 0.12, ts: ts + 5 },
         {
           ...base,
@@ -125,34 +126,39 @@ function demo(): Api {
       const recent = all.filter((e) => e.type === 'metric' && e.service === r.service && e.ts > ts - 10000);
       const avg = recent.reduce((a, e) => a + e.value, 0) / (recent.length || 1);
       if (avg > r.threshold !== firing.has(r.service)) {
-        const state = firing.delete(r.service) ? 'resolved' : (firing.add(r.service), 'firing');
+        const state = firing.has(r.service) ? 'resolved' : 'firing';
+        if (state === 'firing') firing.add(r.service);
+        else firing.delete(r.service);
         changes.unshift({ ...r, state, value: avg, at: new Date(ts).toISOString() });
       }
     }
     return out;
   };
   for (let i = 90; i > 0; i--) tick(Date.now() - i * 1000);
+  const stored = (): string[] => {
+    try {
+      return JSON.parse(localStorage.getItem('dash') ?? '["checkout","payments"]') as string[];
+    } catch {
+      return ['checkout'];
+    }
+  };
   return {
-    load: async () => [...all],
-    trace: async (id) => all.filter((e) => e.type === 'span' && e.traceId === id),
-    dashboard: async () => {
-      try {
-        return JSON.parse(localStorage.getItem('dash') ?? '["checkout","payments"]');
-      } catch {
-        return ['checkout'];
-      }
-    },
-    save: async (s) => {
+    load: () => Promise.resolve([...all]),
+    trace: (id) => Promise.resolve(all.filter((e) => e.type === 'span' && e.traceId === id)),
+    dashboard: () => Promise.resolve(stored()),
+    save: (s) => {
       try {
         localStorage.setItem('dash', JSON.stringify(s));
       } catch {
         /* storage blocked */
       }
+      return Promise.resolve();
     },
-    history: async () => [...changes],
-    rules: async () => rules,
-    addRule: async (r) => {
+    history: () => Promise.resolve([...changes]),
+    rules: () => Promise.resolve(rules),
+    addRule: (r) => {
       rules = [...rules.filter((x) => x.service !== r.service), r];
+      return Promise.resolve();
     },
     subscribe(onEvents, onStatus) {
       onStatus('Simulated data');
@@ -165,7 +171,6 @@ function demo(): Api {
   };
 }
 export async function signIn(u: string, p: string): Promise<Api> {
-  if (!isDemo) return server(u, p);
-  if (u !== 'demo' || p !== 'demo') throw new Error('Use demo / demo for this demo.');
-  return demo();
+  if (isDemo && (u !== 'demo' || p !== 'demo')) throw new Error('Use demo / demo for this demo.');
+  return isDemo ? demo() : await server(u, p);
 }
