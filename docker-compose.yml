@@ -16,7 +16,7 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     volumes: ["./ops/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro"]
   postgres:
-    image: postgres:17
+    image: postgres:19
     ports: ["127.0.0.1:5432:5432"]
     environment: { POSTGRES_USER: obs, POSTGRES_PASSWORD: obs }
     volumes: ["pg:/var/lib/postgresql/data"]
