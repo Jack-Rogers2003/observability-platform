@@ -1,5 +1,5 @@
 import * as echarts from 'echarts';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Api, type Change, type Event, isDemo, type Rule, signIn } from './api';
 import './index.css';
@@ -12,16 +12,19 @@ function Chart({ data, limit }: { data: [number, number][]; limit?: number }) {
   const el = useRef<HTMLDivElement>(null),
     chart = useRef<echarts.ECharts>();
   useEffect(() => {
-    chart.current = echarts.init(el.current!);
-    const observer = new ResizeObserver(() => chart.current!.resize());
-    observer.observe(el.current!);
+    const node = el.current;
+    if (!node) return;
+    const instance = echarts.init(node);
+    chart.current = instance;
+    const observer = new ResizeObserver(() => instance.resize());
+    observer.observe(node);
     return () => {
       observer.disconnect();
-      chart.current!.dispose();
+      instance.dispose();
     };
   }, []);
   useEffect(() => {
-    chart.current!.setOption({
+    chart.current?.setOption({
       animation: false,
       grid: { left: 40, right: 10, top: 12, bottom: 24 },
       tooltip: { trigger: 'axis' },
@@ -56,14 +59,15 @@ function Dashboard({ api }: { api: Api }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('Connecting');
   const [error, setError] = useState('');
-  const fail = (e: Error) => setError(e.message);
-  const refresh = () =>
+  const fail = useCallback((e: Error) => setError(e.message), []);
+  const refresh = useCallback(() => {
     Promise.all([api.rules(), api.history()])
       .then(([r, h]) => {
         setRules(r);
         setHistory(h);
       })
       .catch(fail);
+  }, [api, fail]);
   useEffect(() => {
     api
       .load()
@@ -77,7 +81,7 @@ function Dashboard({ api }: { api: Api }) {
       stop();
       clearInterval(timer);
     };
-  }, [api]);
+  }, [api, fail, refresh]);
 
   const services = [...new Set(events.map((e) => e.service))].sort();
   const metrics = (s: string) =>
@@ -100,9 +104,7 @@ function Dashboard({ api }: { api: Api }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p role="status" className="text-slate-500">
-          {status}
-        </p>
+        <output className="text-slate-500">{status}</output>
         {api.outage && (
           <button type="button" className={button} onClick={api.outage}>
             Simulate checkout outage
@@ -152,13 +154,11 @@ function Dashboard({ api }: { api: Api }) {
                   min="1"
                   defaultValue={limit(s)}
                   className="w-20 border-b bg-transparent"
-                  onBlur={(e) =>
-                    +e.target.value > 0 &&
-                    api
-                      .addRule({ service: s, metric: 'latency_ms', threshold: +e.target.value })
-                      .then(refresh)
-                      .catch(fail)
-                  }
+                  onBlur={(e) => {
+                    const threshold = Number(e.target.value);
+                    if (threshold > 0)
+                      api.addRule({ service: s, metric: 'latency_ms', threshold }).then(refresh).catch(fail);
+                  }}
                 />{' '}
                 ms
               </label>
@@ -177,12 +177,14 @@ function Dashboard({ api }: { api: Api }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {logs.map((l, i) => (
+          {logs.map((l) => (
             <button
               type="button"
-              key={i}
+              key={`${l.ts}-${l.service}-${l.traceId}-${l.spanId}-${l.message}`}
               disabled={!l.traceId}
-              onClick={() => api.trace(l.traceId).then(setSpans).catch(fail)}
+              onClick={() => {
+                api.trace(l.traceId).then(setSpans).catch(fail);
+              }}
               className="flex w-full gap-3 border-b border-slate-100 py-1.5 text-left text-sm hover:bg-indigo-500/10 dark:border-slate-800"
             >
               <time>{new Date(l.ts).toLocaleTimeString()}</time>
@@ -214,8 +216,11 @@ function Dashboard({ api }: { api: Api }) {
       <section className={panel}>
         <h2 className="mb-2 font-semibold">Alert history</h2>
         {!history.length && <p className="text-slate-500">No alerts yet.</p>}
-        {history.slice(0, 8).map((h, i) => (
-          <p key={i} className={h.state === 'firing' ? 'text-rose-600' : 'text-emerald-600'}>
+        {history.slice(0, 8).map((h) => (
+          <p
+            key={`${h.at}-${h.service}-${h.metric}-${h.state}`}
+            className={h.state === 'firing' ? 'text-rose-600' : 'text-emerald-600'}
+          >
             {new Date(h.at).toLocaleTimeString()} {h.service} {h.state} at {Math.round(h.value)} ms
           </p>
         ))}
@@ -230,9 +235,9 @@ function App() {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    signIn(String(f.get('user')), String(f.get('password')))
+    signIn(f.get('user') as string, f.get('password') as string)
       .then(setApi)
-      .catch((x) => setError(x.message));
+      .catch((x: Error) => setError(x.message));
   };
   return (
     <main className="mx-auto max-w-6xl p-4 sm:p-8">
@@ -271,4 +276,5 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById('root')!).render(<App />);
+const root = document.getElementById('root');
+if (root) createRoot(root).render(<App />);
