@@ -6,6 +6,6 @@ export default ts.config(
   { ignores: ['dist', '*.config.js'] },
   js.configs.recommended,
   ...ts.configs.recommendedTypeChecked,
-  hooks.configs['recommended-latest'],
+  hooks.configs.flat.recommended,
   { languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } } },
 );
