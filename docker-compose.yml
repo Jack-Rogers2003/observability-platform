@@ -21,7 +21,7 @@ services:
     environment: { POSTGRES_USER: obs, POSTGRES_PASSWORD: obs }
     volumes: ["pg:/var/lib/postgresql/data"]
   kafka:
-    image: apache/kafka:3.9.1
+    image: apache/kafka:4.4.0
     ports: ["127.0.0.1:9092:9092"]
   clickhouse:
     image: clickhouse/clickhouse-server:24.8
