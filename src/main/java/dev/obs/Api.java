@@ -1,11 +1,11 @@
 package dev.obs;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api")
@@ -23,7 +23,7 @@ public class Api {
     }
 
     @PostMapping("/ingest")
-    void ingest(@RequestBody List<Event> events) throws JsonProcessingException {
+    void ingest(@RequestBody List<Event> events) throws JacksonException {
         if (events.size() > 1000
                 || !events.stream()
                         .allMatch(

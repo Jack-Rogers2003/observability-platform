@@ -1,7 +1,5 @@
 package dev.obs;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest;
 import io.opentelemetry.proto.collector.metrics.v1.ExportMetricsServiceRequest;
@@ -12,6 +10,8 @@ import java.util.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** OTLP/HTTP protobuf trace receiver, usable by OpenTelemetry SDKs and the Java agent. */
 @RestController
@@ -25,7 +25,7 @@ public class Otlp {
     }
 
     @PostMapping(value = "/v1/traces", consumes = "application/x-protobuf")
-    ResponseEntity<byte[]> traces(@RequestBody byte[] body) throws JsonProcessingException {
+    ResponseEntity<byte[]> traces(@RequestBody byte[] body) throws JacksonException {
         try {
             for (Event e : map(ExportTraceServiceRequest.parseFrom(body)))
                 kafka.send("events", e.service(), json.writeValueAsString(e));
@@ -39,7 +39,7 @@ public class Otlp {
 
     @PostMapping(value = "/v1/logs", consumes = "application/x-protobuf")
     ResponseEntity<byte[]> logs(@RequestBody byte[] body)
-            throws JsonProcessingException, InvalidProtocolBufferException {
+            throws JacksonException, InvalidProtocolBufferException {
         List<Event> events = new ArrayList<>();
         for (var resource : ExportLogsServiceRequest.parseFrom(body).getResourceLogsList()) {
             String service = service(resource.getResource().getAttributesList());
@@ -66,7 +66,7 @@ public class Otlp {
 
     @PostMapping(value = "/v1/metrics", consumes = "application/x-protobuf")
     ResponseEntity<byte[]> metrics(@RequestBody byte[] body)
-            throws JsonProcessingException, InvalidProtocolBufferException {
+            throws JacksonException, InvalidProtocolBufferException {
         List<Event> events = new ArrayList<>();
         for (var resource : ExportMetricsServiceRequest.parseFrom(body).getResourceMetricsList()) {
             String service = service(resource.getResource().getAttributesList());
@@ -110,7 +110,7 @@ public class Otlp {
                 .orElse("unknown");
     }
 
-    private ResponseEntity<byte[]> publish(List<Event> events) throws JsonProcessingException {
+    private ResponseEntity<byte[]> publish(List<Event> events) throws JacksonException {
         for (Event e : events) kafka.send("events", e.service(), json.writeValueAsString(e));
         return ResponseEntity.ok()
                 .header("Content-Type", "application/x-protobuf")
