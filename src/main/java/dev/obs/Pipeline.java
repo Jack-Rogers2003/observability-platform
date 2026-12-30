@@ -1,13 +1,13 @@
 package dev.obs;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
-import java.io.IOException;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** Kafka -> ClickHouse -> live dashboards. */
 @Component
@@ -49,7 +49,7 @@ public class Pipeline {
             Event e;
             try {
                 e = json.readValue(s, Event.class);
-            } catch (IOException bad) {
+            } catch (JacksonException bad) {
                 kafka.send("events.dlt", s).join();
                 continue;
             }
