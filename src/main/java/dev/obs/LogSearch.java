@@ -1,7 +1,5 @@
 package dev.obs;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,6 +7,8 @@ import org.springframework.http.MediaType;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Copies logs into Elasticsearch with its own consumer group, so it fails and retries
@@ -37,7 +37,7 @@ public class LogSearch {
                         .append("\"}}\n")
                         .append(json.writeValueAsString(e))
                         .append('\n');
-            } catch (JsonProcessingException bad) {
+            } catch (JacksonException bad) {
                 // Pipeline sends unreadable messages to the dead-letter topic.
             }
         }
