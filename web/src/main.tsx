@@ -10,7 +10,7 @@ const button = 'rounded bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-
 
 function Chart({ data, limit }: { data: [number, number][]; limit?: number }) {
   const el = useRef<HTMLDivElement>(null),
-    chart = useRef<echarts.ECharts>();
+    chart = useRef<echarts.ECharts | null>(null);
   useEffect(() => {
     const node = el.current;
     if (!node) return;
